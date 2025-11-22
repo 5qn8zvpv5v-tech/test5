@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北醫普生轉學考 - 深度解析搜尋版</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --correct-bg: #d4edda;
+            --correct-border: #c3e6cb;
+            --correct-text: #155724;
+            --wrong-bg: #f8d7da;
+            --wrong-border: #f5c6cb;
+            --wrong-text: #721c24;
+            --note-bg: #fff3cd;
+            --note-text: #856404;
+        }
+        
+        body { font-family: "Microsoft JhengHei", sans-serif; background: #fdfdfd; margin: 0; padding: 20px; color: #333; line-height: 1.6; }
+        .container { max-width: 900px; margin: 0 auto; }
+        
+        /* 頁首 */
+        header { text-align: center; margin-bottom: 30px; background: var(--primary); color: white; padding: 30px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        header h1 { margin: 0; font-size: 1.8rem; }
+        header p { margin-top: 10px; opacity: 0.9; }
+
+        /* 分頁導航 */
+        .tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; position: sticky; top: 0; background: rgba(255,255,255,0.95); padding: 15px 0; z-index: 100; border-bottom: 1px solid #eee; backdrop-filter: blur(5px); }
+        .tab-btn { padding: 10px 20px; border: none; background: #ecf0f1; color: #555; cursor: pointer; border-radius: 25px; font-weight: bold; transition: 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .tab-btn:hover { background: #dfe6e9; }
+        .tab-btn.active { background: var(--accent); color: white; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3); }
+
+        /* 題目卡片 */
+        .module-container { display: none; animation: fadeIn 0.5s; }
+        .module-container.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .quiz-card { background: white; padding: 25px; margin-bottom: 30px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.05); border: 1px solid #f0f0f0; }
+        .q-header { display: flex; justify-content: space-between; margin-bottom: 15px; }
+        .q-tag { background: #34495e; color: white; padding: 4px 12px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; }
+        .q-text { font-size: 1.2rem; font-weight: 700; color: #2c3e50; margin-bottom: 20px; }
+
+        /* 選項區塊 */
+        .opt-row { display: flex; gap: 10px; margin-bottom: 12px; align-items: stretch; }
+        
+        /* 作答按鈕 */
+        .opt-btn { flex-grow: 1; text-align: left; padding: 15px; background: #fff; border: 2px solid #e9ecef; border-radius: 8px; cursor: pointer; font-size: 1rem; color: #444; transition: 0.2s; position: relative; }
+        .opt-btn:hover { background: #f8f9fa; border-color: #bdc3c7; }
+        
+        /* 搜尋按鈕 */
+        .search-btn { width: 50px; display: flex; align-items: center; justify-content: center; background: #f1f2f6; border: 2px solid #e9ecef; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 1.2rem; transition: 0.2s; }
+        .search-btn:hover { background: #d1ecf1; border-color: #bee5eb; transform: scale(1.05); }
+
+        /* 作答後狀態 */
+        .opt-btn.correct { background: var(--correct-bg); border-color: var(--correct-border); color: var(--correct-text); font-weight: bold; }
+        .opt-btn.wrong { background: var(--wrong-bg); border-color: var(--wrong-border); color: var(--wrong-text); opacity: 0.6; }
+        
+        /* 解析區域 */
+        .feedback-area { margin-top: 20px; display: none; border-top: 2px dashed #eee; padding-top: 20px; }
+        .feedback-area.show { display: block; }
+        
+        .detail-box { margin-bottom: 10px; padding: 10px 15px; border-radius: 6px; font-size: 0.95rem; }
+        .detail-correct { background: var(--correct-bg); border-left: 4px solid var(--correct-text); color: var(--correct-text); }
+        .detail-wrong { background: #f9f9f9; border-left: 4px solid #ccc; color: #666; }
+        .detail-wrong strong { color: var(--wrong-text); }
+
+        .knowledge-point { background: var(--note-bg); color: var(--note-text); padding: 15px; border-radius: 8px; margin-top: 15px; border: 1px solid #ffeeba; }
+        .knowledge-title { font-weight: bold; display: block; margin-bottom: 5px; font-size: 1.1rem; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>北醫普生轉學考 - 深度解析搜尋版</h1>
+        <p>點擊左側作答・點擊右側 🔍 搜尋該關鍵字</p>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('m1')">1. 細胞結構 (Q1-9)</button>
+        <button class="tab-btn" onclick="switchTab('m2')">2. 分子遺傳 (Q10-20)</button>
+        <button class="tab-btn" onclick="switchTab('m3')">3. 代謝與植物 (Q21-28)</button>
+        <button class="tab-btn" onclick="switchTab('m4')">4. 生理系統 I (Q29-39)</button>
+        <button class="tab-btn" onclick="switchTab('m5')">5. 生理系統 II (Q40-50)</button>
+    </div>
+
+    <div id="quiz-container"></div>
+</div>
+
+<script>
+    // 資料庫結構：包含題目、選項、正確答案、逐項解析、補充知識
+    const questions = [
+        // === Module 1: Cell ===
+        {
+            id: 1, module: 'm1',
+            q: "研究細胞內部超微結構時，最常使用：",
+            opts: ["A. 光學顯微鏡", "B. 掃描式電子顯微鏡 (SEM)", "C. 穿透式電子顯微鏡 (TEM)", "D. 相位差顯微鏡"],
+            ans: 2,
+            details: [
+                "❌ <strong>解析度不足：</strong>光學顯微鏡利用可見光，受限於波長，最高放大倍率約 1000-1500倍，僅能觀察較大的胞器（如細胞核、葉綠體），無法看到核糖體或膜的細微構造。",
+                "❌ <strong>只看表面：</strong>SEM (Scanning Electron Microscope) 雖然解析度高，但電子束是掃描樣本「表面」，產生 3D 立體影像，無法透視內部。",
+                "✅ <strong>正確：</strong>TEM (Transmission Electron Microscope) 的電子束會「穿透」超薄切片，解析度極高（可達奈米級），是觀察細胞內部「超微結構」（如類囊體膜、核孔、核糖體）的標準工具。",
+                "❌ <strong>用途不同：</strong>相位差顯微鏡主要用於觀察「活體、未染色」的細胞，利用光程差產生對比，但解析度仍受限於光學極限。"
+            ],
+            note: "💡 <strong>口訣記憶：</strong>想看裡面用穿透 (TEM)，想看外表用掃描 (SEM)。"
+        },
+        {
+            id: 2, module: 'm1',
+            q: "分離下面那一個細胞組成物，需要最高的離心轉速及最長的離心時間？",
+            opts: ["A. 細胞核", "B. 粒線體", "C. 核糖體", "D. 微粒體(microsomes)"],
+            ans: 2,
+            details: [
+                "❌ <strong>最重：</strong>細胞核是細胞內最大最重的構造，低速離心（約 1,000g）就會最先沉澱。",
+                "❌ <strong>次重：</strong>粒線體與葉綠體體積次之，需中速離心（約 20,000g）才會沉澱。",
+                "✅ <strong>正確（最輕）：</strong>核糖體是由蛋白質與 rRNA 組成的微小顆粒，非膜狀胞器，體積最小、重量最輕，需要超高速離心（約 150,000g 甚至更高）且長時間才能沉澱。",
+                "❌ <strong>第三順位：</strong>微粒體是將內質網打碎後形成的膜囊泡碎片，比粒線體輕，但比核糖體重。"
+            ],
+            note: "💡 <strong>差速離心順序：</strong>核 → 粒線體/葉綠體 → 微粒體 (ER碎片) → 核糖體。"
+        },
+        {
+            id: 3, module: 'm1',
+            q: "親和層析...最後將高濃度配體溶液倒入管柱，則管柱內發生何事？",
+            opts: ["A. 配體附著到珠子上", "B. 珠配複合體上與配體結合的蛋白質發生脫離", "C. 破壞珠配連接", "D. 改變形狀"],
+            ans: 1,
+            details: [
+                "❌ <strong>方向錯誤：</strong>加入的游離配體是為了去結合蛋白質，而不是去黏珠子。",
+                "✅ <strong>正確：</strong>這是「競爭性洗脫」。原本蛋白質結合在柱子上的配體（固相）。當你倒入大量游離配體（液相）時，蛋白質會被這些游離配體搶走，因此從柱子上脫落流出。",
+                "❌ <strong>鍵結穩定：</strong>洗脫過程通常是溫和的，不會破壞珠子與配體之間的共價鍵（那是製作管柱時黏上去的）。",
+                "❌ <strong>非主要機制：</strong>雖然蛋白質結合配體可能微調構型，但洗脫的主因是「結合位點的競爭」。"
+            ],
+            note: "💡 <strong>核心概念：</strong>這就像「搶椅子」遊戲，游離的配體椅子太多了，蛋白質就從原本固定的椅子上跳下來去坐游離的椅子。"
+        },
+        {
+            id: 4, module: 'm1',
+            q: "動物細胞置於低滲溶液中，最終會造成：",
+            opts: ["A. 鹽類流出造成鬆軟", "B. 水流出造成皺縮", "C. 鹽類流入造成膨脹", "D. 水流入造成細胞破裂(burst)"],
+            ans: 3,
+            details: [
+                "❌ <strong>滲透方向錯誤：</strong>低滲透壓（水多鹽少）環境下，水會流向高濃度（細胞內）。",
+                "❌ <strong>這是高滲溶液的結果：</strong>如果放在鹽水（高滲）中，水才會流出導致皺縮。",
+                "❌ <strong>對象錯誤：</strong>植物細胞有細胞壁保護，吸水後會膨脹 (Turgid) 但不破；動物細胞才會破。",
+                "✅ <strong>正確：</strong>水分子大量進入細胞（滲透），動物細胞缺乏細胞壁的物理支撐，細胞膜無法承受膨壓而破裂 (Lysis)。"
+            ],
+            note: "💡 <strong>比較：</strong>低滲環境下，動物細胞會破裂 (Lysis)，植物細胞會膨壓 (Turgid)。"
+        },
+        {
+            id: 5, module: 'm1',
+            q: "關於細胞骨架(cytoskeleton)...何者錯誤？",
+            opts: ["A. 微管由兩種肌動蛋白(actin)排列組成...", "B. 角蛋白屬於中間絲", "C. 與細胞運動相關", "D. 肌凝蛋白屬 ATP 依賴性運動蛋白"],
+            ans: 0,
+            details: [
+                "✅ <strong>此選項錯誤（故選之）：</strong>微管 (Microtubules) 是由 **微管蛋白 (Tubulin)** 的 α 和 β 亞基組成。肌動蛋白 (Actin) 組成的是「微絲 (Microfilaments)」。",
+                "❌ <strong>正確敘述：</strong>角蛋白 (Keratin) 是上皮細胞中主要的中間絲蛋白（如頭髮、指甲）。",
+                "❌ <strong>正確敘述：</strong>微管構成運輸軌道，微絲負責變形運動（如阿米巴運動）。",
+                "❌ <strong>正確敘述：</strong>肌凝蛋白 (Myosin) 是馬達蛋白，水解 ATP 產生能量在微絲上行走。"
+            ],
+            note: "💡 <strong>三大骨架成分：</strong>微管 (Tubulin)、微絲 (Actin)、中間絲 (如 Keratin/Vimentin)。"
+        },
+        {
+            id: 6, module: 'm1',
+            q: "下列那一項生物特徵不存在於細菌細胞中？",
+            opts: ["A. 細胞壁", "B. 細胞核", "C. 細胞膜", "D. 擬核(nucleoid)"],
+            ans: 1,
+            details: [
+                "❌ <strong>細菌有：</strong>絕大多數細菌都有細胞壁（成分是肽聚醣），提供保護。",
+                "✅ <strong>正確：</strong>細菌是「原核生物 (Prokaryote)」，Prokaryote 的字面意思就是「核出現之前」。它們沒有核膜包覆的真細胞核。",
+                "❌ <strong>細菌有：</strong>所有細胞生物都必須有細胞膜來分隔內外。",
+                "❌ <strong>細菌有：</strong>細菌的環狀 DNA 聚集在細胞質中的一個區域，稱為「擬核區」。"
+            ],
+            note: "💡 <strong>原核 vs 真核：</strong>最大的差別就在於「有無核膜包覆的細胞核」以及「膜狀胞器」。"
+        },
+        {
+            id: 7, module: 'm1',
+            q: "關於細胞運輸的敘述何者正確？",
+            opts: ["A. 鈉鉀幫浦是被動運輸", "B. 被動運輸需耗能", "C. 氫/蔗糖協同轉運是被動運輸", "D. 滲透是被動運輸"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>鈉鉀幫浦 (Na+/K+ Pump) 逆濃度梯度運送離子，必須消耗 ATP，是標準的「初級主動運輸」。",
+                "❌ <strong>錯誤：</strong>被動運輸順濃度梯度（由高到低），利用亂度增加驅動，不消耗能量。",
+                "❌ <strong>錯誤：</strong>這是「次級主動運輸」。雖然不直接水解 ATP，但它利用質子幫浦建立的電化學梯度（位能）來拉蔗糖，廣義上屬於耗能的主動運輸。",
+                "✅ <strong>正確：</strong>滲透 (Osmosis) 是水分子通過半透膜的簡單擴散（或經水通道），完全依照濃度梯度，不需要能量，屬於被動運輸。"
+            ],
+            note: "💡 <strong>運輸分類：</strong>不耗能=被動（擴散、促進擴散、滲透）；耗能=主動（幫浦、胞吞胞吐）。"
+        },
+        {
+            id: 8, module: 'm1',
+            q: "核苷酸(nucleotides)的組成結構不包含以下那一個？",
+            opts: ["A. 含氮鹼基", "B. 組蛋白", "C. 磷酸基團", "D. 五碳糖"],
+            ans: 1,
+            details: [
+                "❌ <strong>是組成分：</strong>核苷酸含有鹼基 (A, T, C, G, U)。",
+                "✅ <strong>不包含：</strong>組蛋白 (Histone) 是真核生物用來纏繞 DNA 的「蛋白質」，它不是核苷酸（單體）的一部份。",
+                "❌ <strong>是組成分：</strong>核苷酸骨架含有磷酸。",
+                "❌ <strong>是組成分：</strong>DNA 含去氧核糖，RNA 含核糖，皆為五碳糖。"
+            ],
+            note: "💡 <strong>核苷酸三要素：</strong>磷酸 + 五碳糖 + 含氮鹼基。"
+        },
+        {
+            id: 9, module: 'm1',
+            q: "下列敘述中的蛋白質最可能與泛素(ubiquitin)結合？",
+            opts: ["A. 在 G1 控制細胞週期的蛋白", "B. 運往表面的接受器", "C. 糖基化修飾蛋白", "D. 轉錄因子"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>泛素化 (Ubiquitination) 是蛋白質的「死亡標籤」。細胞週期蛋白 (Cyclins) 必須在特定時間點迅速降解，細胞才能進入下一週期，這是泛素-蛋白酶體系統最經典的功能。",
+                "❌ <strong>錯誤：</strong>運往膜表面的蛋白通常經過高基氏體修飾，而非泛素化降解。",
+                "❌ <strong>錯誤：</strong>糖基化是修飾功能，泛素化是降解標記，兩者目的不同。",
+                "❌ <strong>錯誤：</strong>轉錄因子進核是為了工作，除非要調控其濃度使其下降，否則不會隨意被泛素化。"
+            ],
+            note: "💡 <strong>Ubiquitin 功能：</strong>標記垃圾或過期蛋白，送往蛋白酶體 (Proteasome) 銷毀。"
+        },
+
+        // === Module 2: Genetics ===
+        {
+            id: 10, module: 'm2',
+            q: "有絲分裂時並無發生細胞質分裂(cytokinesis)，這會導致：",
+            opts: ["A. 停滯於 S 期", "B. 產生出多核之子細胞", "C. 不受控分裂", "D. 極體"],
+            ans: 1,
+            details: [
+                "❌ <strong>無關：</strong>S 期是 DNA 複製，發生在分裂之前。",
+                "✅ <strong>正確：</strong>有絲分裂 (Mitosis) 是分細胞核（1變2），細胞質分裂是分細胞體。如果核分了但房間沒隔開，結果就是一個大房間裡有兩個核（多核細胞）。",
+                "❌ <strong>無關：</strong>這是癌症特徵，非單純無質分裂的後果。",
+                "❌ <strong>無關：</strong>極體是減數分裂中，細胞質分配極度不均產生的廢棄細胞。"
+            ],
+            note: "💡 <strong>實例：</strong>人體的骨骼肌細胞、昆蟲的早期胚胎都是多核細胞。"
+        },
+        {
+            id: 11, module: 'm2',
+            q: "與蛋白激酶 A (PKA) 活性最密切的是？",
+            opts: ["A. 環腺苷酸(cAMP)", "B. IP3", "C. DAG", "D. 鈣離子"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>G蛋白偶聯受體 (GPCR) 活化腺苷酸環化酶 (AC)，將 ATP 轉為 cAMP。cAMP 結合並活化 PKA。",
+                "❌ <strong>錯誤：</strong>IP3 結合內質網鈣通道。",
+                "❌ <strong>錯誤：</strong>DAG 與鈣離子共同活化 PKC (蛋白激酶 C)。",
+                "❌ <strong>錯誤：</strong>鈣離子參與多種路徑，但與 PKA 直接結合的是 cAMP。"
+            ],
+            note: "💡 <strong>訊號路徑口訣：</strong>GPCR → AC → cAMP → PKA。"
+        },
+        {
+            id: 12, module: 'm2',
+            q: "哪種酶的抑制劑可阻止內質網釋放鈣離子？",
+            opts: ["A. 腺苷酸環化酶", "B. 磷脂酶 C (PLC)", "C. 磷酸二酯酶", "D. 激酶"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>產 cAMP，與鈣釋放無直接關聯。",
+                "✅ <strong>正確：</strong>磷脂酶 C (PLC) 分解膜脂質產生 IP3。IP3 是打開內質網鈣通道的鑰匙。若抑制 PLC，就沒有 IP3，鈣就出不來。",
+                "❌ <strong>錯誤：</strong>分解 cAMP/cGMP。",
+                "❌ <strong>錯誤：</strong>激酶負責磷酸化，非產生鈣釋放訊號分子。"
+            ],
+            note: "💡 <strong>鈣釋放路徑：</strong>PLC → PIP2 分解 → IP3 + DAG → IP3 開啟鈣通道。"
+        },
+        {
+            id: 13, module: 'm2',
+            q: "糖解作用主要在那裡發生？",
+            opts: ["A. 粒線體基質", "B. 粒線體外膜", "C. 粒線體內膜", "D. 細胞質"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>這是克氏循環 (Krebs cycle) 的場所。",
+                "❌ <strong>錯誤：</strong>粒線體膜與電子傳遞鏈有關。",
+                "❌ <strong>錯誤：</strong>電子傳遞鏈在內膜。",
+                "✅ <strong>正確：</strong>糖解作用 (Glycolysis) 是演化上最古老的代謝途徑，不需要氧氣也不需要特殊胞器，在細胞質液 (Cytosol) 中進行。"
+            ],
+            note: "💡 <strong>代謝場所：</strong>糖解=細胞質；克氏循環=粒線體基質；電子傳遞=粒線體內膜。"
+        },
+        {
+            id: 14, module: 'm2',
+            q: "糖解作用第一步及最後一步的酵素分別是？",
+            opts: ["A. PFK ; PDH", "B. hexokinase ; pyruvate kinase", "C. isomerase ; enolase", "D. hexokinase ; aldolase"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>PFK 是第三步（關鍵調控點）。",
+                "✅ <strong>正確：</strong>第一步由 Hexokinase (己糖激酶) 消耗 ATP 鎖住葡萄糖；最後一步由 Pyruvate kinase (丙酮酸激酶) 產生丙酮酸並生成 ATP。",
+                "❌ <strong>錯誤：</strong>Isomerase 是第二步，Enolase 是第九步。",
+                "❌ <strong>錯誤：</strong>Aldolase 是第四步（切開糖）。"
+            ],
+            note: "💡 <strong>關鍵酵素：</strong>Hexokinase (開始), PFK (調控), Pyruvate kinase (結束)。"
+        },
+        {
+            id: 15, module: 'm2',
+            q: "DNA 突變會直接影響 RNA 聚合酶與 DNA 結合的是？",
+            opts: ["A. 操縱子", "B. 內含子", "C. 啟動子(promoter)", "D. 抑制子"],
+            ans: 2,
+            details: [
+                "❌ <strong>錯誤：</strong>操縱子是一組基因單元。",
+                "❌ <strong>錯誤：</strong>內含子是被轉錄但不轉譯的片段。",
+                "✅ <strong>正確：</strong>啟動子 (Promoter) 是基因上游的一段特定序列（如 TATA box），RNA 聚合酶必須辨識並結合這裡才能開始轉錄。若此處突變，聚合酶無法結合，轉錄無法啟動。",
+                "❌ <strong>錯誤：</strong>抑制子是結合 DNA 的蛋白質，非 DNA 序列本身（雖結合位 Operator 突變有影響，但題目問聚合酶結合位）。"
+            ],
+            note: "💡 <strong>Promoter：</strong>RNA 聚合酶的停機坪。"
+        },
+        {
+            id: 16, module: 'm2',
+            q: "緩解複製叉前端打結(更緊密旋扭)的酶是？",
+            opts: ["A. 解旋酶", "B. 拓樸異構酶(topoisomerase)", "C. 聚合酶", "D. 導引子酶"],
+            ans: 1,
+            details: [
+                "❌ <strong>功能不同：</strong>解旋酶 (Helicase) 負責像拉鍊一樣拉開雙股 DNA，這動作反而導致前端打結。",
+                "✅ <strong>正確：</strong>拓樸異構酶 (Topoisomerase) 負責切斷 DNA 骨架，讓打結的超螺旋鬆開旋轉後再接回去，釋放張力。",
+                "❌ <strong>功能不同：</strong>聚合酶負責合成新鏈。",
+                "❌ <strong>功能不同：</strong>導引子酶負責合成 RNA Primer。"
+            ],
+            note: "💡 <strong>形象記憶：</strong>Helicase 是拉開繩子的人，Topoisomerase 是拿剪刀剪開死結再接好的人。"
+        },
+        {
+            id: 17, module: 'm2',
+            q: "威而鋼(Viagra)機轉與何者最相關？",
+            opts: ["A. 血清素", "B. 腎上腺素", "C. 皮質醇", "D. 一氧化氮(NO)"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>與情緒睡眠有關。",
+                "❌ <strong>錯誤：</strong>通常導致血管收縮。",
+                "❌ <strong>錯誤：</strong>壓力荷爾蒙。",
+                "✅ <strong>正確：</strong>性刺激會釋放 NO，NO 活化酵素產生 cGMP 使血管擴張。威而鋼抑制分解 cGMP 的酵素 (PDE5)，讓 cGMP 濃度維持，保持充血。"
+            ],
+            note: "💡 <strong>路徑：</strong>NO → cGMP ↑ → 血管擴張。威而鋼保護 cGMP。"
+        },
+        {
+            id: 18, module: 'm2',
+            q: "有關人類端粒(telomere)的敘述，何者正確？",
+            opts: ["A. 可轉譯成酶", "B. 不被酵素合成", "C. 老化細胞中較短", "D. 合成方向 3'到5'"],
+            ans: 2,
+            details: [
+                "❌ <strong>錯誤：</strong>端粒是不編碼的重複序列 (TTAGGG)，不轉譯蛋白。",
+                "❌ <strong>錯誤：</strong>端粒酶 (Telomerase) 可以合成它（雖然體細胞中活性低）。",
+                "✅ <strong>正確：</strong>由於 DNA 聚合酶無法複製染色體最末端，每次分裂端粒都會變短。當短到極限，細胞停止分裂（老化）。",
+                "❌ <strong>錯誤：</strong>所有 DNA 合成（包含端粒酶）都是 5' 到 3'。"
+            ],
+            note: "💡 <strong>端粒：</strong>細胞壽命的倒數計時器。"
+        },
+        {
+            id: 19, module: 'm2',
+            q: "下列基因何者與 p53 (抑癌基因)屬性不同？",
+            opts: ["A. Ras", "B. APC", "C. SMAD4", "D. BRCA1"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確（屬性不同）：</strong>Ras 是 **原致癌基因 (Proto-oncogene)**，功能像油門，促進細胞生長。突變後變成「卡死的油門」，導致癌症。",
+                "❌ <strong>同類：</strong>APC 是抑癌基因（結腸癌相關）。",
+                "❌ <strong>同類：</strong>SMAD4 是抑癌基因（胰臟癌相關）。",
+                "❌ <strong>同類：</strong>BRCA1 是抑癌基因（乳癌修復 DNA 相關）。"
+            ],
+            note: "💡 <strong>癌症基因：</strong>Ras (油門, 致癌) vs p53/Rb/BRCA (煞車, 抑癌)。"
+        },
+        {
+            id: 20, module: 'm2',
+            q: "山中伸彌誘導 iPS 細胞的方法？",
+            opts: ["A. 細胞融合", "B. 注射細胞質", "C. 引入四個主調控基因", "D. 核移植"],
+            ans: 2,
+            details: [
+                "❌ <strong>錯誤：</strong>這是雜交瘤技術。",
+                "❌ <strong>錯誤：</strong>這是早期實驗方法。",
+                "✅ <strong>正確：</strong>山中伸彌利用病毒載體將四個轉錄因子 (Oct4, Sox2, Klf4, c-Myc) 轉入成體細胞，成功將其「重編程」回多能幹細胞狀態。",
+                "❌ <strong>錯誤：</strong>這是複製羊桃莉 (SCNT) 的技術。"
+            ],
+            note: "💡 <strong>Yamanaka Factors：</strong>這四個基因能讓細胞「返老還童」。"
+        },
+
+        // === Module 3: Plants & Metabolism ===
+        {
+            id: 21, module: 'm3',
+            q: "被子植物的雙受精是指？",
+            opts: ["A. 卵是二倍體", "B. 兩個精子核", "C. 授粉兩次", "D. 一精子結合卵，一精子結合中央細胞"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>卵是單倍體 (n)。",
+                "❌ <strong>錯誤：</strong>這不是雙受精的定義。",
+                "❌ <strong>錯誤：</strong>授粉是指花粉落到柱頭，與受精不同。",
+                "✅ <strong>正確：</strong>花粉管釋放兩個精子。精子1 (n) + 卵 (n) → 合子 (2n, 發育為胚)；精子2 (n) + 中央細胞兩個極核 (n+n) → 胚乳核 (3n, 發育為營養組織)。這是被子植物特有的。"
+            ],
+            note: "💡 <strong>雙受精意義：</strong>確保只有在受精發生後才投入資源製造胚乳（便當），節省能量。"
+        },
+        {
+            id: 22, module: 'm3',
+            q: "被子植物互生葉序 137.5° 夾角的原因？",
+            opts: ["A. 減少曝曬", "B. 減少遮蔽(最佳化光照)", "C. 指數高於8", "D. 自然修枝"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>植物通常需要增加曝曬以進行光合作用。",
+                "✅ <strong>正確：</strong>137.5 度是「黃金角」。這種排列方式能確保新長出來的葉子不會擋住下面葉子的陽光，讓整株植物的光合作用效率最大化。",
+                "❌ <strong>錯誤：</strong>與葉面積指數無直接數字關係。",
+                "❌ <strong>錯誤：</strong>自然修枝是指下層葉子因光照不足死亡脫落，非排列目的。"
+            ],
+            note: "💡 <strong>費波那契數列：</strong>植物葉序常遵循此數學規律。"
+        },
+        {
+            id: 23, module: 'm3',
+            q: "草莓沿土壤表面生長的水平芽稱為：",
+            opts: ["A. 匍匐莖(stolons)", "B. 根狀莖", "C. 塊莖", "D. 假根"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>匍匐莖 (Stolon) 是在「地面上」水平生長的莖，節點處會長出新根和葉，用於無性繁殖（如草莓）。",
+                "❌ <strong>錯誤：</strong>根狀莖 (Rhizome) 是在「地下」水平生長的（如薑、竹子）。",
+                "❌ <strong>錯誤：</strong>塊莖 (Tuber) 是地下莖膨大儲存養分（如馬鈴薯）。",
+                "❌ <strong>錯誤：</strong>假根是苔蘚植物的構造。"
+            ],
+            note: "💡 <strong>區分：</strong>地上爬 = 匍匐莖；地下爬 = 根狀莖。"
+        },
+        {
+            id: 24, module: 'm3',
+            q: "關於光合作用何者錯誤？",
+            opts: ["A. 暗反應多在白天", "B. 光反應在類囊體膜", "C. 光反應產 ATP 及 NADH", "D. 光反應產氧"],
+            ans: 2,
+            details: [
+                "❌ <strong>正確敘述：</strong>暗反應需要光反應提供的 ATP 和 NADPH，所以通常隨光反應在白天進行。",
+                "❌ <strong>正確敘述：</strong>類囊體膜上有光系統。",
+                "✅ <strong>錯誤敘述（故選之）：</strong>光合作用產生的是 **NADPH** (P 代表 Photosynthesis)。呼吸作用產生的才是 NADH。這是非常常見的考題陷阱。",
+                "❌ <strong>正確敘述：</strong>光系統 II 分解水產生氧氣。"
+            ],
+            note: "💡 <strong>記憶：</strong>光合作用 = NADPH；呼吸作用 = NADH。"
+        },
+        {
+            id: 25, module: 'm3',
+            q: "細菌表面的脂多醣(LPS)可被哪個 TLR 辨識？",
+            opts: ["A. TLR3", "B. TLR4", "C. TLR5", "D. TLR9"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>TLR3 辨識雙股 RNA (病毒)。",
+                "✅ <strong>正確：</strong>TLR4 (Toll-like receptor 4) 專門辨識革蘭氏陰性菌細胞壁上的脂多醣 (LPS)，引發免疫反應。",
+                "❌ <strong>錯誤：</strong>TLR5 辨識細菌鞭毛蛋白。",
+                "❌ <strong>錯誤：</strong>TLR9 辨識未甲基化的 CpG DNA (細菌/病毒 DNA)。"
+            ],
+            note: "💡 <strong>免疫受體：</strong>TLR4 是發現最早、最重要的 LPS 受體。"
+        },
+        {
+            id: 26, module: 'm3',
+            q: "關於乳糖操縱子(lac operon)何者錯誤？",
+            opts: ["A. 有乳糖時，抑制蛋白會結合 Operator", "B. lacZ 產 β-gal", "C. CRP 需 cAMP", "D. 葡萄糖缺乏時表現"],
+            ans: 0,
+            details: [
+                "✅ <strong>錯誤敘述（故選之）：</strong>機制剛好相反！當乳糖存在時，乳糖（誘導物）會結合抑制蛋白，使其構型改變而「脫離」Operator，解除抑制，基因才能轉錄。",
+                "❌ <strong>正確敘述：</strong>lacZ 基因編碼 β-半乳糖苷酶，分解乳糖。",
+                "❌ <strong>正確敘述：</strong>葡萄糖低 → cAMP 高 → CRP-cAMP 結合 → 促進轉錄。",
+                "❌ <strong>正確敘述：</strong>需要「無葡萄糖（cAMP高）」且「有乳糖（解除抑制）」才會大量表現。"
+            ],
+            note: "💡 <strong>Lac Operon 邏輯：</strong>抑制蛋白是煞車（乳糖踩煞車），CRP 是油門（缺葡萄糖踩油門）。"
+        },
+        {
+            id: 27, module: 'm3',
+            q: "病原體進入體內，哪種細胞最先反應？",
+            opts: ["A. 單核球", "B. 嗜中性球", "C. B細胞", "D. T細胞"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>單核球隨後到達並分化為巨噬細胞。",
+                "✅ <strong>正確：</strong>嗜中性球 (Neutrophils) 是血液中數量最多（約佔70%）的白血球，對化學趨化因子最敏感，是發炎反應中第一批抵達戰場的吞噬細胞。",
+                "❌ <strong>錯誤：</strong>B/T 細胞屬於適應性免疫，反應較慢（需數天）。",
+                "❌ <strong>錯誤：</strong>同上。"
+            ],
+            note: "💡 <strong>急先鋒：</strong>嗜中性球 = 快速反應部隊；巨噬細胞 = 重型坦克（後續清理）。"
+        },
+        {
+            id: 28, module: 'm3',
+            q: "決定病毒感染宿主細胞的關鍵？",
+            opts: ["A. 病毒與宿主表面的蛋白質結合", "B. DNA或RNA", "C. 宿主蛋白", "D. 病毒酵素"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>病毒表面的蛋白（如流感 HA、新冠 Spike）就像「鑰匙」，必須精確結合宿主細胞膜上的受體蛋白（如 ACE2）這把「鎖」，病毒才能進入細胞。這決定了病毒能感染哪種動物或組織（宿主專一性）。",
+                "❌ <strong>錯誤：</strong>核酸類型決定複製方式，不決定進入。",
+                "❌ <strong>錯誤：</strong>範圍太廣。",
+                "❌ <strong>錯誤：</strong>酵素用於複製，非進入關鍵。"
+            ],
+            note: "💡 <strong>鎖與鑰匙：</strong>病毒感染的第一步是「吸附 (Attachment)」。"
+        },
+
+        // === Module 4: Physiology I ===
+        {
+            id: 29, module: 'm4',
+            q: "家族性高膽固醇血症發生什麼問題？",
+            opts: ["A. 促進運輸亢進", "B. 同向運輸低弱", "C. 胞吞作用異常", "D. 胞吐作用融合"],
+            ans: 2,
+            details: [
+                "❌ <strong>錯誤：</strong>無關。",
+                "❌ <strong>錯誤：</strong>無關。",
+                "✅ <strong>正確：</strong>細胞膜上的 LDL 受體負責將血液中的膽固醇（包在 LDL 內）經由「受體媒介胞吞作用 (Receptor-mediated endocytosis)」抓進細胞分解。此病患者受體基因突變，無法抓取，導致血中膽固醇堆積。",
+                "❌ <strong>錯誤：</strong>是進不去，不是出不來。"
+            ],
+            note: "💡 <strong>機制：</strong>LDL 受體壞掉 → 胞吞失敗 → 血膽固醇飆高。"
+        },
+        {
+            id: 30, module: 'm4',
+            q: "血管由內到外依序為？(1內皮 2空腔 3結締 4平滑肌)",
+            opts: ["A. 2-4-1-3", "B. 2-3-1-4", "C. 3-4-1-2", "D. 2-1-4-3"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>順序混亂。",
+                "❌ <strong>錯誤：</strong>順序混亂。",
+                "❌ <strong>錯誤：</strong>順序混亂。",
+                "✅ <strong>正確：</strong>血液在最裡面 → 2.空腔 (Lumen) → 接觸血液的是 1.內皮 (Endothelium) → 中層是 4.平滑肌 (Muscle) → 最外層是 3.結締組織 (Connective tissue)。"
+            ],
+            note: "💡 <strong>血管分層：</strong>內膜(內皮)、中膜(肌肉)、外膜(結締)。"
+        },
+        {
+            id: 31, module: 'm4',
+            q: "微血管靜脈側滲透壓低於靜水壓，則：",
+            opts: ["A. 蛋白穿透", "B. 變酸", "C. 血紅素不放氧", "D. 液體積聚於組織(水腫)"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>蛋白通常不穿透。",
+                "❌ <strong>錯誤：</strong>無關。",
+                "❌ <strong>錯誤：</strong>氧氣釋放在動脈端已完成。",
+                "✅ <strong>正確：</strong>根據史達林力 (Starling forces)，靜脈端依賴「滲透壓 > 靜水壓」將組織液吸回血管。若滲透壓（吸力）太低或靜水壓（推力）太高，水吸不回來，滯留在組織間隙，形成水腫。"
+            ],
+            note: "💡 <strong>水腫原因：</strong>血壓太高（推出去多）、蛋白太少（吸回來少）。"
+        },
+        {
+            id: 32, module: 'm4',
+            q: "何種血管沒有肌肉層？",
+            opts: ["A. 微血管", "B. 動脈", "C. 小動脈", "D. 腔靜脈"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>微血管的功能是物質交換，壁必須極薄。它僅由單層內皮細胞和基底膜組成，完全沒有平滑肌層。",
+                "❌ <strong>錯誤：</strong>動脈肌肉層最厚（承受高壓）。",
+                "❌ <strong>錯誤：</strong>小動脈肌肉層發達（控制血壓）。",
+                "❌ <strong>錯誤：</strong>靜脈有薄肌肉層。"
+            ],
+            note: "💡 <strong>微血管構造：</strong>內皮 + 基底膜，無肌肉、無彈性纖維。"
+        },
+        {
+            id: 33, module: 'm4',
+            q: "心房到心室的衝動延遲 0.1 秒發生於？",
+            opts: ["A. 房室結(AV node)", "B. 竇房結", "C. 蒲金氏纖維", "D. 房室束"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>心臟電訊號傳到房室結 (AV node) 時會刻意變慢。這個延遲非常重要，是為了讓心房有時間完全收縮，把血液擠進心室，之後心室才開始收縮。若無此延遲，心房心室同時收縮，血液無法流動。",
+                "❌ <strong>錯誤：</strong>竇房結是節律點 (Pacemaker)，發出訊號。",
+                "❌ <strong>錯誤：</strong>負責快速傳導至心室壁。",
+                "❌ <strong>錯誤：</strong>負責傳導。"
+            ],
+            note: "💡 <strong>AV Node Delay：</strong>確保「心房收完，心室才收」。"
+        },
+        {
+            id: 34, module: 'm4',
+            q: "關於胃潰瘍何者錯誤？",
+            opts: ["A. 胃酸過多", "B. 抗生素可治", "C. 幽門桿菌引起", "D. 胃黏液層變厚"],
+            ans: 3,
+            details: [
+                "❌ <strong>正確敘述：</strong>胃酸侵蝕是主因。",
+                "❌ <strong>正確敘述：</strong>殺菌可根治。",
+                "❌ <strong>正確敘述：</strong>幽門螺旋桿菌 (H. pylori) 是元兇。",
+                "✅ <strong>錯誤敘述（故選之）：</strong>潰瘍是因為保護胃壁的「黏液層被破壞變薄」，導致酸直接接觸胃壁細胞。若變厚反而保護更好。"
+            ],
+            note: "💡 <strong>諾貝爾獎發現：</strong>胃潰瘍多是細菌感染，不是純粹壓力大。"
+        },
+        {
+            id: 35, module: 'm4',
+            q: "消化器官功能配對正確的是？",
+            opts: ["A. 膽囊:產膽汁", "B. 小腸:消化雙醣", "C. 大腸:分解澱粉", "D. 胃:降解脂肪"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>膽汁是「肝臟」製造，膽囊只負責儲存濃縮。",
+                "✅ <strong>正確：</strong>小腸絨毛細胞膜上有雙醣酶（如麥芽糖酶、蔗糖酶、乳糖酶），是雙醣消化的唯一場所。",
+                "❌ <strong>錯誤：</strong>大腸主要吸收水分與維生素，不消化澱粉。",
+                "❌ <strong>錯誤：</strong>胃主要消化蛋白質（胃蛋白酶）。脂肪消化主要在小腸（靠胰脂酶）。"
+            ],
+            note: "💡 <strong>小腸：</strong>消化與吸收的主要戰場。"
+        },
+        {
+            id: 36, module: 'm4',
+            q: "關於普利昂(Prion)何者錯誤？",
+            opts: ["A. 引起腦病變", "B. 耐熱", "C. 含核酸成分", "D. 蛋白錯誤摺疊"],
+            ans: 2,
+            details: [
+                "❌ <strong>正確敘述：</strong>如狂牛症、庫賈氏病。",
+                "❌ <strong>正確敘述：</strong>一般高溫煮沸殺不死。",
+                "✅ <strong>錯誤敘述（故選之）：</strong>Prion 是生物學界的異類，它「只有蛋白質」，完全不含 DNA 或 RNA（核酸）。它是壞掉的蛋白質去誘導正常蛋白質跟著壞掉。",
+                "❌ <strong>正確敘述：</strong>是 PrPSc 構型異常。"
+            ],
+            note: "💡 <strong>Prion：</strong>唯一不含遺傳物質的傳染性病原。"
+        },
+        {
+            id: 37, module: 'm4',
+            q: "調節覺醒的網狀結構位於？",
+            opts: ["A. 邊緣系統", "B. 基底核", "C. 腦幹", "D. 皮質"],
+            ans: 2,
+            details: [
+                "❌ <strong>錯誤：</strong>管情緒記憶。",
+                "❌ <strong>錯誤：</strong>管動作協調。",
+                "✅ <strong>正確：</strong>網狀結構 (Reticular Formation) 是貫穿腦幹的神經網。它負責過濾感覺訊息，並向上活化大腦皮質，維持「意識清醒」。若受損會導致昏迷。",
+                "❌ <strong>錯誤：</strong>負責高階思考。"
+            ],
+            note: "💡 <strong>RAS系統：</strong>腦幹中的鬧鐘。"
+        },
+        {
+            id: 38, module: 'm4',
+            q: "關於阿茲海默症何者錯誤？",
+            opts: ["A. 海馬迴死亡", "B. 與多巴胺無關", "C. Tau蛋白纏結", "D. 產生可溶性 β-類澱粉斑塊"],
+            ans: 3,
+            details: [
+                "❌ <strong>正確敘述：</strong>記憶中樞萎縮。",
+                "❌ <strong>大致正確：</strong>阿茲海默主要是乙醯膽鹼缺乏（多巴胺是巴金森氏症）。",
+                "❌ <strong>正確敘述：</strong>細胞內的病徵。",
+                "✅ <strong>錯誤敘述（故選之）：</strong>β-類澱粉蛋白 (Amyloid beta) 形成的斑塊是「不可溶」的沉澱物，堆積在細胞外，導致神經毒性。若是可溶的就能被清除掉了。"
+            ],
+            note: "💡 <strong>病理特徵：</strong>胞外老年斑 (Amyloid) + 胞內糾結 (Tau)。"
+        },
+        {
+            id: 39, module: 'm4',
+            q: "胚層配對何者最不恰當？",
+            opts: ["A. 皮膚:外胚層", "B. 胸腺:內胚層", "C. 肌肉:中胚層", "D. 神經系統:中胚層"],
+            ans: 3,
+            details: [
+                "❌ <strong>正確：</strong>表皮源自外胚層。",
+                "❌ <strong>正確：</strong>消化呼吸道與腺體源自內胚層。",
+                "❌ <strong>正確：</strong>肌肉骨骼源自中胚層。",
+                "✅ <strong>錯誤（故選之）：</strong>神經系統（腦、脊髓）是由胚胎表面的外胚層向內捲曲形成的（神經管），所以它跟皮膚一樣都源自「外胚層」。"
+            ],
+            note: "💡 <strong>外胚層口訣：</strong>皮（皮膚）與神（神經）。"
+        },
+
+        // === Module 5: Physiology II ===
+        {
+            id: 40, module: 'm5',
+            q: "大腦抑制性突觸的遞質？",
+            opts: ["A. 乙醯膽鹼", "B. 腎上腺素", "C. 多巴胺", "D. GABA"],
+            ans: 3,
+            details: [
+                "❌ <strong>興奮性：</strong>在神經肌肉接點和腦中多為興奮性。",
+                "❌ <strong>興奮性：</strong>戰鬥逃跑反應。",
+                "❌ <strong>調節性：</strong>主要與獎賞、動作有關。",
+                "✅ <strong>正確：</strong>GABA (γ-胺基丁酸) 是中樞神經系統最主要的「抑制性」神經傳導物質，負責讓神經元冷靜下來（打開氯離子通道造成過極化）。"
+            ],
+            note: "💡 <strong>鎮靜劑原理：</strong>安眠藥通常是增強 GABA 的作用。"
+        },
+        {
+            id: 41, module: 'm5',
+            q: "體溫調節中樞位於？",
+            opts: ["A. 下視丘", "B. 甲狀腺", "C. 皮膚", "D. 肝臟"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>下視丘 (Hypothalamus) 是身體的「恆溫器」，偵測血液溫度並調控散熱（流汗）或產熱（顫抖）。它也是飢餓、口渴、生物鐘的中樞。",
+                "❌ <strong>錯誤：</strong>甲狀腺素增加代謝產熱，但指揮官是下視丘。",
+                "❌ <strong>錯誤：</strong>皮膚是偵測器與執行器。",
+                "❌ <strong>錯誤：</strong>肝臟是產熱器官。"
+            ],
+            note: "💡 <strong>下視丘：</strong>生命徵象的總指揮。"
+        },
+        {
+            id: 42, module: 'm5',
+            q: "腦下腺前葉受損可能導致？",
+            opts: ["A. 促進排乳", "B. 增加泌乳", "C. 增加水分再吸收", "D. 抑制骨骼軟骨生長"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>排乳是後葉（催產素）。",
+                "❌ <strong>錯誤：</strong>受損會導致催乳素減少，泌乳減少。",
+                "❌ <strong>錯誤：</strong>水分再吸收是後葉（抗利尿激素）。",
+                "✅ <strong>正確：</strong>腦下腺前葉分泌生長激素 (GH)。若受損導致 GH 缺乏，會直接影響骨骼與軟骨的生長與修復（在兒童會侏儒症，成人則代謝異常）。"
+            ],
+            note: "💡 <strong>區分：</strong>前葉做激素；後葉只存激素（下視丘做的）。"
+        },
+        {
+            id: 43, module: 'm5',
+            q: "人為活化卵子的方式？",
+            opts: ["A. 注入鈣離子", "B. 減少ATP", "C. 降低氧氣", "D. 增加氧氣"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>受精的關鍵信號是精子引發卵細胞內的「鈣離子濃度震盪」。這會解除減數分裂的停滯並防止多精受精。人為注射鈣離子可以模擬此訊號，欺騙卵子開始發育（孤雌生殖）。",
+                "❌ <strong>錯誤：</strong>發育需要能量。",
+                "❌ <strong>錯誤：</strong>缺氧會死。",
+                "❌ <strong>錯誤：</strong>無關。"
+            ],
+            note: "💡 <strong>受精訊號：</strong>鈣離子波 (Ca2+ wave)。"
+        },
+        {
+            id: 44, module: 'm5',
+            q: "關於內分泌何者錯誤？",
+            opts: ["A. 甲狀腺素促使骨骼釋放鈣", "B. 雄激素...", "C. 松果體...", "D. MSH..."],
+            ans: 0,
+            details: [
+                "✅ <strong>錯誤敘述（故選之）：</strong>這是張冠李戴。負責「蝕骨、升血鈣」的是 **副甲狀腺素 (PTH)**。甲狀腺素 (Thyroxine) 負責代謝。甲狀腺另有濾泡旁細胞分泌「降鈣素」，是降血鈣。",
+                "❌ <strong>正確敘述：</strong>男女皆有，比例不同。",
+                "❌ <strong>正確敘述：</strong>分泌褪黑激素調控節律。",
+                "❌ <strong>正確敘述：</strong>影響色素沉澱與脂肪。"
+            ],
+            note: "💡 <strong>血鈣調節：</strong>副甲狀腺素(升) vs 降鈣素(降)。"
+        },
+        {
+            id: 45, module: 'm5',
+            q: "DES (人工雌激素) 導致？",
+            opts: ["A. 流產", "B. 雄性化", "C. 負回饋", "D. 內分泌干擾; 女兒罹患子宮頸癌風險增"],
+            ans: 3,
+            details: [
+                "❌ <strong>錯誤：</strong>本意是安胎。",
+                "❌ <strong>錯誤：</strong>是雌激素。",
+                "❌ <strong>錯誤：</strong>非主要危害機制。",
+                "✅ <strong>正確：</strong>DES 是著名的環境荷爾蒙（內分泌干擾物）。孕婦服用後，會干擾女嬰生殖系統的胚胎發育，導致女兒長大後罹患陰道癌/子宮頸癌的機率大增。"
+            ],
+            note: "💡 <strong>DES悲劇：</strong>證實胎盤擋不住化學物質，且影響跨代。"
+        },
+        {
+            id: 46, module: 'm5',
+            q: "關於第一型糖尿病何者錯誤？",
+            opts: ["A. 自體免疫", "B. 破壞 β 細胞", "C. 又稱非胰島素依賴型", "D. 需打胰島素"],
+            ans: 2,
+            details: [
+                "❌ <strong>正確敘述：</strong>免疫系統攻擊自己。",
+                "❌ <strong>正確敘述：</strong>β細胞死光，無胰島素。",
+                "✅ <strong>錯誤敘述（故選之）：</strong>第一型因為完全沒有胰島素，病人若不打針就會死，所以稱為「胰島素依賴型 (IDDM)」。第二型才是非依賴型 (NIDDM)。",
+                "❌ <strong>正確敘述：</strong>唯一的治療法。"
+            ],
+            note: "💡 <strong>糖尿病分類：</strong>Type 1 = 缺工廠 (要打針)；Type 2 = 受體罷工 (吃藥/飲食)。"
+        },
+        {
+            id: 47, module: 'm5',
+            q: "分泌糖皮質激素(Cortisol)的是？",
+            opts: ["A. 腎上腺", "B. 胰臟", "C. 甲狀腺", "D. 腦下腺"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>腎上腺分為皮質與髓質。皮質分泌「糖皮質激素 (Cortisol)」和「礦物皮質激素 (Aldosterone)」；髓質分泌腎上腺素。",
+                "❌ <strong>錯誤：</strong>分泌胰島素。",
+                "❌ <strong>錯誤：</strong>分泌甲狀腺素。",
+                "❌ <strong>錯誤：</strong>分泌促進激素 (ACTH) 去叫腎上腺工作。"
+            ],
+            note: "💡 <strong>壓力荷爾蒙：</strong>Cortisol 幫助身體應對長期壓力（升血糖）。"
+        },
+        {
+            id: 48, module: 'm5',
+            q: "協助濃縮尿液的兩種物質？",
+            opts: ["A. NaCl 和尿素", "B. HCO3- 和尿素", "C. HCO3- 和 NaCl", "D. NaCl 和葡萄糖"],
+            ans: 0,
+            details: [
+                "✅ <strong>正確：</strong>腎臟濃縮尿液的機制依賴「逆流倍增系統」。這需要在腎髓質建立極高的滲透壓，而這個高滲環境主要是由 **鹽 (NaCl)** 和 **尿素 (Urea)** 的堆積所建立的。",
+                "❌ <strong>錯誤：</strong>碳酸氫根負責酸鹼。",
+                "❌ <strong>錯誤：</strong>同上。",
+                "❌ <strong>錯誤：</strong>正常尿液不含葡萄糖。"
+            ],
+            note: "💡 <strong>尿液濃縮：</strong>靠的是髓質很「鹹」（高滲透壓）。"
+        },
+        {
+            id: 49, module: 'm5',
+            q: "ADH 刺激哪裡增加水再吸收？",
+            opts: ["A. 亨利氏環", "B. 集尿管", "C. 鮑氏囊", "D. 近曲小管"],
+            ans: 1,
+            details: [
+                "❌ <strong>錯誤：</strong>負責建立滲透梯度。",
+                "✅ <strong>正確：</strong>抗利尿激素 (ADH) 作用於腎臟最末端的「集尿管」和遠曲小管，促使細胞將水通道蛋白 (Aquaporins) 插入膜上，大量回收水分。",
+                "❌ <strong>錯誤：</strong>負責過濾。",
+                "❌ <strong>錯誤：</strong>負責大部分營養回收（不受 ADH 控制）。"
+            ],
+            note: "💡 <strong>ADH作用：</strong>水通道插在集尿管 → 尿變少變濃。"
+        },
+        {
+            id: 50, module: 'm5',
+            q: "將空氣壓力波轉為液體壓力波並引發神經衝動的是？",
+            opts: ["A. 半規管", "B. 聽小骨", "C. 耳蝸", "D. 前庭"],
+            ans: 2,
+            details: [
+                "❌ <strong>錯誤：</strong>負責旋轉平衡。",
+                "❌ <strong>錯誤：</strong>中耳聽小骨負責將空氣震動放大傳入內耳，但還沒轉成神經衝動。",
+                "✅ <strong>正確：</strong>內耳的 **耳蝸 (Cochlea)** 充滿淋巴液。聽小骨敲擊卵圓窗引發液體波動，波動震動柯蒂氏器上的毛細胞，毛細胞彎曲產生電位（神經衝動），傳給聽神經。",
+                "❌ <strong>錯誤：</strong>負責直線加速平衡。"
+            ],
+            note: "💡 <strong>聽覺轉換：</strong>空氣波 → 骨頭震動 → 液體波 → 毛細胞電位。"
+        }
+    ];
+
+    // 初始化
+    const container = document.getElementById('quiz-container');
+
+    function switchTab(moduleKey) {
+        // 更新按鈕狀態
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+
+        // 篩選題目
+        const filtered = questions.filter(q => q.module === moduleKey);
+        
+        let html = '';
+        filtered.forEach(item => {
+            let optionsHtml = '';
+            item.opts.forEach((opt, idx) => {
+                // 提取乾淨的關鍵字用於搜尋 (去除 "A. " 等前綴和括號內容)
+                let cleanKey = opt.replace(/^[A-Z]\.\s*/, '').split('(')[0].trim();
+                
+                optionsHtml += `
+                    <div class="opt-row">
+                        <button class="opt-btn" id="btn-${item.id}-${idx}" onclick="checkAns(${item.id}, ${idx}, ${item.ans})">
+                            ${opt}
+                        </button>
+                        <a href="https://www.google.com/search?q=${encodeURIComponent(cleanKey + ' 生物學')}" target="_blank" class="search-btn" title="Google 搜尋：${cleanKey}">
+                            🔍
+                        </a>
+                    </div>
+                `;
+            });
+
+            // 構建詳細解析的 HTML
+            let detailsHtml = item.details.map((detail, i) => {
+                let cssClass = (i === item.ans) ? 'detail-correct' : 'detail-wrong';
+                let letter = ['A','B','C','D'][i];
+                return `<div class="detail-box ${cssClass}"><strong>(${letter})</strong> ${detail}</div>`;
+            }).join('');
+
+            html += `
+                <div class="module-container active">
+                    <div class="quiz-card">
+                        <div class="q-header">
+                            <span class="q-tag">第 ${item.id} 題</span>
+                        </div>
+                        <div class="q-text">${item.q}</div>
+                        <div class="options-area">${optionsHtml}</div>
+                        
+                        <div class="feedback-area" id="feedback-${item.id}">
+                            <h3>📝 選項詳解：</h3>
+                            ${detailsHtml}
+                            <div class="knowledge-point">${item.note}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function checkAns(qId, userIdx, ansIdx) {
+        // 顯示解析區
+        document.getElementById(`feedback-${qId}`).classList.add('show');
+
+        // 鎖定按鈕並標示顏色
+        const buttons = document.querySelectorAll(`[id^="btn-${qId}-"]`);
+        buttons.forEach((btn, idx) => {
+            btn.disabled = true; // 防止重複點擊
+            if (idx === ansIdx) {
+                btn.classList.add('correct');
+            } else if (idx === userIdx) {
+                btn.classList.add('wrong');
+            }
+        });
+    }
+
+    // 預設載入第一個模組
+    document.querySelector('.tab-btn').click();
+
+</script>
+
+</body>
+</html>
